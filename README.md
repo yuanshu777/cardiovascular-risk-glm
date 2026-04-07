@@ -7,7 +7,7 @@ This project predicts cardiovascular disease (CVD) risk from lifestyle and physi
 Can routine patient features (age, blood pressure, BMI, cholesterol, lifestyle habits) improve CVD risk prediction?
 
 ## Dataset
-- File: `cardio_train-1.csv`
+- File: `data/cardiovascular_train.csv`
 - Size: 70,000 records
 - Response: `cardio` (binary)
 - Note: source file is semicolon-separated
@@ -25,14 +25,14 @@ Can routine patient features (age, blood pressure, BMI, cholesterol, lifestyle h
 - Evaluation includes discrimination and stability checks beyond raw accuracy.
 
 ## Repository Contents
-- `303fp2.Rmd`: main modeling workflow
-- `cardio_train-1.csv`: raw input dataset
-- `final proejct 303.docx` / `final proejct 303.pdf`: final report versions
+- `analysis/cardiovascular_risk_glm.Rmd`: main modeling workflow
+- `data/cardiovascular_train.csv`: raw input dataset
+- `reports/cardiovascular_risk_final_report.docx` / `reports/cardiovascular_risk_final_report.pdf`: final report versions
 
 ## How to Reproduce
 ```r
 # In R
-rmarkdown::render("303fp2.Rmd")
+rmarkdown::render("analysis/cardiovascular_risk_glm.Rmd")
 ```
 
 Required packages include `tidyverse`, `glmnet`, `rms`, `pROC`, `car`, `ggpubr`.

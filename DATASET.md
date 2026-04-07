@@ -1,7 +1,7 @@
 ﻿# Dataset Documentation
 
 ## Primary File
-- `cardio_train-1.csv`
+- `data/cardiovascular_train.csv`
 
 ## Shape
 - 70,000 rows

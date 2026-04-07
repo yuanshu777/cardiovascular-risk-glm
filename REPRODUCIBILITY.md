@@ -14,5 +14,5 @@ source("requirements.R")
 Run:
 
 ```r
-rmarkdown::render("303fp2.Rmd")
+rmarkdown::render("analysis/cardiovascular_risk_glm.Rmd")
 ```

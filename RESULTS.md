@@ -9,5 +9,5 @@ A GLM-based CVD risk modeling workflow was built with multiple variable selectio
 - ROC/AUC and calibration diagnostics support model evaluation.
 
 ## Deliverables
-- Final report: `final proejct 303.pdf`
-- Editable report: `final proejct 303.docx`
+- Final report: `reports/cardiovascular_risk_final_report.pdf`
+- Editable report: `reports/cardiovascular_risk_final_report.docx`

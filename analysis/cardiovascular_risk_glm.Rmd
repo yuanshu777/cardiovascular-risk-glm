@@ -20,7 +20,7 @@ library(car)
 ```{r data}
 set.seed(1007795637)
 #read data
-df <- read.csv("cardio_train.csv",sep = ";")
+df <- read.csv("../data/cardiovascular_train.csv", sep = ";")
 
 #data preparation 
 df <- as_tibble(df)
