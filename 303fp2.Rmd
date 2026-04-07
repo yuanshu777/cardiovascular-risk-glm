@@ -1,0 +1,450 @@
+---
+output:
+  pdf_document: default
+  html_document: default
+---
+```{r warning=FALSE}
+library(devtools)
+library(tidyverse)
+library(ggplot2)
+library(glmnet)
+library(dplyr)
+library(ggpubr)
+library(rms)
+library(pROC)
+library(car)
+```
+
+
+
+```{r data}
+set.seed(1007795637)
+#read data
+df <- read.csv("cardio_train.csv",sep = ";")
+
+#data preparation 
+df <- as_tibble(df)
+df <- df %>% rename_with(toupper)
+dim(df)
+df <- df %>% mutate(ID     = ID  %>% as.numeric(),
+                    AGE    = round(as.numeric(AGE) / 365, 1),
+                    HEIGHT = HEIGHT %>% as.numeric(),
+                    WEIGHT = WEIGHT %>% as.numeric(),
+                    BMI    = WEIGHT / (HEIGHT / 100)^2,
+                    AP_HI  = as.numeric(AP_HI) / 10,
+                    AP_LO  = as.numeric(AP_LO) / 10,
+                    GENDER      = GENDER      %>% as.factor(),
+                    CHOLESTEROL = CHOLESTEROL %>% as.factor(),
+                    GLUC        = GLUC        %>% as.factor(),
+                    SMOKE       = SMOKE       %>% as.factor(),
+                    ALCO        = ALCO        %>% as.factor(),
+                    ACTIVE      = ACTIVE      %>% as.factor(),
+                    CARDIO      = CARDIO      %>% as.factor()
+                    )
+
+nrow_init <- nrow(df)
+df <- subset(df, select = -c(HEIGHT,WEIGHT))
+
+
+
+
+
+
+# Calculate the interquartile range (IQR)
+Q1 <- quantile(df$AGE, 0.25)
+Q3 <- quantile(df$AGE, 0.75)
+IQR <- Q3 - Q1
+
+# Define the lower and upper bounds for what's considered non-outlier
+lower_bound <- Q1 - 1.5 * IQR
+upper_bound <- Q3 + 1.5 * IQR
+
+# Filter out the outliers
+df <- subset(df, df$AGE >= lower_bound & df$AGE <= upper_bound)
+
+
+
+
+# Assuming your dataset is named df and the column you're checking for outliers is named 'your_column_name'
+
+# Calculate the interquartile range (IQR)
+Q1 <- quantile(df$BMI, 0.25)
+Q3 <- quantile(df$BMI, 0.75)
+IQR <- Q3 - Q1
+
+# Define the lower and upper bounds for what's considered non-outlier
+lower_bound <- Q1 - 1.5 * IQR
+upper_bound <- Q3 + 1.5 * IQR
+
+# Filter out the outliers
+df <- subset(df, df$BMI >= lower_bound & df$BMI <= upper_bound)
+
+
+
+
+# Calculate the interquartile range (IQR)
+Q1 <- quantile(df$AP_HI, 0.25)
+Q3 <- quantile(df$AP_HI, 0.75)
+IQR <- Q3 - Q1
+
+# Define the lower and upper bounds for what's considered non-outlier
+lower_bound <- Q1 - 1.5 * IQR
+upper_bound <- Q3 + 1.5 * IQR
+
+# Filter out the outliers
+df <- subset(df, df$AP_HI >= lower_bound & df$AP_HI <= upper_bound)
+
+
+
+# Calculate the interquartile range (IQR)
+Q1 <- quantile(df$AP_LO, 0.25)
+Q3 <- quantile(df$AP_LO, 0.75)
+IQR <- Q3 - Q1
+
+# Define the lower and upper bounds for what's considered non-outlier
+lower_bound <- Q1 - 1.5 * IQR
+upper_bound <- Q3 + 1.5 * IQR
+
+# Filter out the outliers
+df <- subset(df, df$AP_LO >= lower_bound & df$AP_LO <= upper_bound)
+
+
+#filter out the unreasonable data for blood pressure
+df <- df %>% filter(AP_HI > AP_LO)
+df <- na.omit(df)
+
+
+summary(df)
+
+
+```
+
+
+```{r eda}
+#EDA
+
+#NUMERICAL
+#hist of BMI
+p1=df %>% ggplot(aes(x=BMI,fill=CARDIO)) + geom_histogram(position="dodge",binwidth=1)+labs(x="BMI")
+
+#hist of Systolic blood pressure
+p2=df %>% ggplot(aes(x=AP_HI,fill=CARDIO)) + geom_histogram(position="dodge",binwidth=1)+labs(x="Systolic blood pressure")
+
+#hist of Diastolic blood pressure
+p3=df %>% ggplot(aes(x=AP_LO,fill=CARDIO)) + geom_histogram(position="dodge",binwidth=1)+labs(x="Diastolic blood pressure")
+
+#hist of Diastolic AGE
+p4=df %>% ggplot(aes(x=AGE,fill=CARDIO)) + geom_histogram(position="dodge",binwidth=1)+labs(x="Age")
+
+#bar plot of Alcohol intake
+p5=df %>% ggplot(aes(x=ALCO,fill=CARDIO)) +geom_bar(fill="indianred3")+labs(x="Alcohol intake")
+
+#bar plot of cholesterol
+p6=df %>% ggplot(aes(x=CHOLESTEROL,fill=CARDIO)) +geom_bar(fill="lightblue")+labs(x="cholesterol level")
+
+#bar plot of smoke
+p7=df %>% ggplot(aes(x=SMOKE,fill=CARDIO)) +geom_bar(fill="lightblue")+labs(x="smoke status")
+
+#bar plot of Physical activity
+p8=df %>% ggplot(aes(x=ACTIVE,fill=CARDIO)) +geom_bar(fill="seagreen2")+labs(x="Physical activity")
+
+#bar plot of response
+p9=df %>% ggplot(aes(x=CARDIO,fill=CARDIO)) +geom_bar(fill="seagreen2")+labs(x="CARDIO")
+
+
+ggarrange(p1,p2,p3,p4, ncol = 2, nrow = 2)
+ggarrange(p5,p6,p7,p8, ncol = 2, nrow = 2)
+
+p9
+
+# c(AP_HI,AP_LO,ALCO,CHOLESTEROL,active,BMI,AGE)
+
+#NUMERICAL
+#hist of BMI
+b1=df %>% ggplot(aes(x=CARDIO,y=BMI)) + geom_boxplot() + labs(x="BMI")
+
+#hist of Systolic blood pressure
+b2=df %>% ggplot(aes(x=CARDIO,y=AP_HI)) + geom_boxplot() + labs(x="Systolic blood pressure")
+
+#hist of Diastolic blood pressure
+b3=df %>% ggplot(aes(x=CARDIO,y=AP_LO)) + geom_boxplot() + labs(x="Diastolic blood pressure")
+
+#hist of Diastolic AGE
+b4=df %>% ggplot(aes(x=CARDIO,y=AGE)) + geom_boxplot() + labs(x="Physical activity")
+
+
+
+
+
+ggarrange(b1,b2,b3,b4, ncol = 2, nrow = 2)
+
+ggarrange(p1,p2,p3,p5,p6,p8,p9,b1,b4, ncol = 3, nrow = 3)
+
+
+```
+
+```{r}
+#fit a model with all predictors
+modelfit <- glm(CARDIO~.-ID, data=df,family="binomial") 
+summary(modelfit)
+
+#BIC stepwise
+sel.var.bic <- step(modelfit, trace = 0, k = log(nrow(df)), direction = "both") 
+select_var_bic<-attr(terms(sel.var.bic), "term.labels")   
+select_var_bic
+
+#AIC stepwise
+sel.var.aic <- step(modelfit, trace = 0, k = 2, direction = "both") 
+select_var_aic<-attr(terms(sel.var.aic), "term.labels")   
+select_var_aic
+```
+
+```{r}
+#LASSO method 
+#filter out the required variables
+df1 <- df[,c(11,2,3,4,5,6,7,8,9,10,12)]
+#make a x matrix
+x = as.matrix(df1[,2:11])
+#assign response
+CARDIO <- df1$CARDIO
+#fit the model 
+fit = glmnet(x, CARDIO, family = "binomial")
+plot(fit, xvar = "dev", label = TRUE)
+cv.out = cv.glmnet(x, CARDIO, family = "binomial", type.measure = "class", alpha = 0.5)
+plot(cv.out)
+
+#find the significant variables
+best.lambda <- cv.out$lambda.1se
+best.lambda
+co<-coef(cv.out, s = "lambda.1se")
+co
+
+```
+
+```{r}
+#build a bic model
+model1_bic <- glm(CARDIO~AGE+AP_HI+AP_LO+CHOLESTEROL+GLUC+SMOKE+ALCO+ACTIVE+BMI,data=df,family="binomial") 
+#build an aic model
+model_aic <- glm(CARDIO~AGE+AP_HI+AP_LO+CHOLESTEROL+GLUC+SMOKE+ALCO+ACTIVE+BMI,data=df,family="binomial")
+#build a lasso model
+model_lasso <- glm(CARDIO~AGE+AP_HI+AP_LO+CHOLESTEROL+ALCO+ACTIVE+BMI,data=df,family="binomial")
+
+summary(model1_bic)
+summary(model_aic)
+summary(model_lasso)
+
+```
+
+```{r}
+#check each model's vif
+vif(model1_bic) 
+vif(model_aic) 
+vif(model_lasso)
+```
+
+```{r} 
+
+## Fit the aicmodel with lrm from rms package ##
+lrm.aic <- lrm(CARDIO ~ ., data = df[,which(colnames(df) %in% c(select_var_bic, "CARDIO"))], x =TRUE, y = TRUE, model= T)
+cross.calib <- calibrate(lrm.aic, method="crossvalidation", B=10) # model calibration
+plot(cross.calib, las=1, xlab = "Predicted Probability")
+
+
+## Fit the model with lrm from rms package ##
+lrm.bic <- lrm(CARDIO ~ ., data = df[,which(colnames(df) %in% c(select_var_aic, "CARDIO"))], x =TRUE, y = TRUE, model= T)
+cross.calib <- calibrate(lrm.bic, method="crossvalidation", B=10) # model calibration
+plot(cross.calib, las=1, xlab = "Predicted Probability")
+
+
+select_lasso <- select_var_aic[-5]
+select_lasso <- select_lasso[-5]
+select_var_aic
+select_lasso
+
+lrm.lasso <- lrm(CARDIO ~ ., data = df[,which(colnames(df) %in% c(select_lasso, "CARDIO"))], x =TRUE, y = TRUE, model= T)
+cross.calib <- calibrate(lrm.lasso, method="crossvalidation", B=10) # model calibration
+plot(cross.calib, las=1, xlab = "Predicted Probability", main = "crossvalidation plot")
+
+```
+
+```{r}
+
+
+# influential <- as.numeric(names(cd)[(cd > 10)]) 
+# 
+# df[influential, ]
+
+cd <- cooks.distance(model_lasso)
+n <- length(cd)
+cd = cd*100
+plot(1:n, cd, xlab = "ID", ylab = "Cook's distance * 100", main = "Cook's Distance")
+
+p <- 8
+N <- length(df)
+f_cutoff <- qf(0.5, df1 = p, df2 = N - p-1)
+# Calculate the threshold
+threshold <- 400 / n
+abline(h = threshold, col = "red", lwd = 2, lty = 2)
+
+influential <- as.numeric(names(cd)[(cd > 400/n)])
+
+length(influential)
+```
+
+
+## Discrimination with ROC curve
+
+```{r, eval=TRUE, echo = T}
+p <- predict(lrm.aic, type = "fitted")
+
+roc_logit <- roc(df$CARDIO~ p)
+## The True Positive Rate ##
+TPR <- roc_logit$sensitivities
+## The False Positive Rate ##
+FPR <- 1 - roc_logit$specificities
+
+plot(FPR, TPR, xlim = c(0,1), ylim = c(0,1), type = 'l', lty = 1, lwd = 2,col = 'red')
+abline(a = 0, b = 1, lty = 2, col = 'blue')
+text(0.7,0.4,label = paste("AUC = ", round(auc(roc_logit),2)))
+
+auc(roc_logit)
+
+
+p <- predict(lrm.bic, type = "fitted")
+
+roc_logit <- roc(df$CARDIO~ p)
+## The True Positive Rate ##
+TPR <- roc_logit$sensitivities
+## The False Positive Rate ##
+FPR <- 1 - roc_logit$specificities
+
+plot(FPR, TPR, xlim = c(0,1), ylim = c(0,1), type = 'l', lty = 1, lwd = 2,col = 'red')
+abline(a = 0, b = 1, lty = 2, col = 'blue')
+text(0.7,0.4,label = paste("AUC = ", round(auc(roc_logit),2)))
+
+auc(roc_logit)
+
+
+p <- predict(lrm.lasso, type = "fitted")
+
+roc_logit <- roc(df$CARDIO~ p)
+## The True Positive Rate ##
+TPR <- roc_logit$sensitivities
+## The False Positive Rate ##
+FPR <- 1 - roc_logit$specificities
+
+plot(FPR, TPR, xlim = c(0,1), ylim = c(0,1), type = 'l', lty = 1, lwd = 2,col = 'red', main = "ROC curve")
+abline(a = 0, b = 1, lty = 2, col = 'blue')
+text(0.7,0.4,label = paste("AUC = ", round(auc(roc_logit),2)))
+
+auc(roc_logit)
+```
+
+
+## Dfbetas
+```{r, eval=TRUE, echo = T}
+## Dfbetas ##
+
+df.final <- dfbetas(model_lasso)
+head(df.final)
+
+par(family = 'serif')
+plot(df$AGE , df.final[,2], xlab='AGE', 
+     ylab='dfbeta')
+lines(lowess(df$AGE , df.final[,2]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+par(family = 'serif')
+plot(df$AP_HI , df.final[,3], xlab='AP_HI', 
+     ylab='dfbeta')
+lines(lowess(df$AP_HI , df.final[,3]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+par(family = 'serif')
+plot(df$BMI , df.final[,9], xlab='BMI', 
+     ylab='dfbeta')
+lines(lowess(df$BMI , df.final[,9]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+
+par(family = 'serif')
+plot(df$AP_LO , df.final[,4], xlab='AP_LO', 
+     ylab='dfbeta')
+lines(lowess(df$AP_LO , df.final[,4]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+
+par(family = 'serif')
+plot(df$ACTIVE , df.final[,8], xlab='Active', 
+     ylab='dfbeta')
+lines(lowess(df$ACTIVE , df.final[,8]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+
+```
+
+
+
+
+```{r}
+## Dfbetas ##
+
+#aic and bic are the same model 
+df.final <- dfbetas(model1_bic)
+head(df.final)
+
+par(family = 'serif')
+plot(df$AGE , df.final[,2], xlab='AGE', 
+     ylab='dfbeta')
+lines(lowess(df$AGE , df.final[,2]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+par(family = 'serif')
+plot(df$AP_HI , df.final[,3], xlab='AP_HI', 
+     ylab='dfbeta')
+lines(lowess(df$AP_HI , df.final[,3]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+par(family = 'serif')
+plot(df$BMI , df.final[,9], xlab='BMI', 
+     ylab='dfbeta')
+lines(lowess(df$BMI , df.final[,9]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+
+par(family = 'serif')
+plot(df$AP_LO , df.final[,4], xlab='AP_LO', 
+     ylab='dfbeta')
+lines(lowess(df$AP_LO , df.final[,4]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+
+
+par(family = 'serif')
+plot(df$ACTIVE , df.final[,11], xlab='Active', 
+     ylab='dfbeta')
+lines(lowess(df$ACTIVE , df.final[,11]), lwd=2, col='blue')
+abline(h=0, lty='dotted')
+abline(h=-2/sqrt(nrow(df.final)), lty='dotted')
+abline(h=2/sqrt(nrow(df.final)), lty='dotted')
+```
+
+
+
